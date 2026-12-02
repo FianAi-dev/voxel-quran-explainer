@@ -12,7 +12,7 @@ export const KaraokeSubtitle: React.FC<{ segments: WordSegment[] }> = ({ segment
   const { fps } = useVideoConfig();
   const currentSec = frame / fps;
 
-  const chunkSize = 5;
+  const chunkSize = 4;
   const activeIndex = segments.findIndex(
     (s) => currentSec >= s.startSec && currentSec <= s.endSec
   );
@@ -26,37 +26,48 @@ export const KaraokeSubtitle: React.FC<{ segments: WordSegment[] }> = ({ segment
     <div
       style={{
         position: 'absolute',
-        bottom: 220,
-        left: 60,
-        right: 60,
+        bottom: 210,
+        left: 70,
+        right: 70,
         display: 'flex',
-        flexWrap: 'wrap',
         justifyContent: 'center',
-        gap: '12px 16px',
         fontFamily: 'system-ui, -apple-system, sans-serif',
       }}
     >
-      {visibleWords.map((item, i) => {
-        const isCurrent = currentSec >= item.startSec && currentSec <= item.endSec;
-        return (
-          <span
-            key={i}
-            style={{
-              fontSize: 52,
-              fontWeight: 900,
-              textTransform: 'uppercase',
-              padding: '6px 16px',
-              borderRadius: 14,
-              backgroundColor: isCurrent ? '#facc15' : 'rgba(15, 23, 42, 0.78)',
-              color: isCurrent ? '#0f172a' : '#ffffff',
-              boxShadow: '0 8px 20px rgba(0,0,0,0.45)',
-              transform: isCurrent ? 'scale(1.08)' : 'scale(1)',
-            }}
-          >
-            {item.word}
-          </span>
-        );
-      })}
+      {/* Kapsul Putih Melengkung seperti Video Referensi */}
+      <div
+        style={{
+          backgroundColor: 'rgba(255, 255, 255, 0.96)',
+          padding: '14px 26px',
+          borderRadius: 22,
+          boxShadow: '0 14px 32px rgba(15, 23, 42, 0.22)',
+          border: '2px solid #e2e8f0',
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'center',
+          alignItems: 'center',
+          gap: '8px 10px',
+        }}
+      >
+        {visibleWords.map((item, i) => {
+          const isCurrent = currentSec >= item.startSec && currentSec <= item.endSec;
+          return (
+            <span
+              key={i}
+              style={{
+                fontSize: 44,
+                fontWeight: 900,
+                padding: '4px 12px',
+                borderRadius: 12,
+                backgroundColor: isCurrent ? '#facc15' : 'transparent',
+                color: '#0f172a',
+              }}
+            >
+              {item.word}
+            </span>
+          );
+        })}
+      </div>
     </div>
   );
 };
