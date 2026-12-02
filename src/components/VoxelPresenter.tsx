@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useCurrentFrame, useVideoConfig, interpolate } from 'remotion';
 import { ThreeCanvas } from '@remotion/three';
 import { useAudioData, visualizeAudio } from '@remotion/media-utils';
+import * as THREE from 'three';
 
 interface VoxelPresenterProps {
   audioSrc: string;
@@ -9,84 +10,125 @@ interface VoxelPresenterProps {
   sceneTheme?: 'studio' | 'warm-room' | 'night-mosque';
 }
 
-const StudioEnvironment: React.FC<{ sceneTheme: string }> = ({ sceneTheme }) => {
-  const isNight = sceneTheme === 'night-mosque';
-  const wallColor = isNight ? '#0f172a' : sceneTheme === 'warm-room' ? '#f5efe6' : '#f1f5f9';
-  const floorColor = isNight ? '#1e293b' : '#d6b892';
+// Helper membuat balok bersudut membulat (bevel halus seperti di video referensi)
+const createRoundedBox = (w: number, h: number, d: number, r = 0.08) => {
+  const shape = new THREE.Shape();
+  const hw = w / 2 - r;
+  const hh = h / 2 - r;
+  shape.moveTo(-hw, -hh - r);
+  shape.lineTo(hw, -hh - r);
+  shape.quadraticCurveTo(hw + r, -hh - r, hw + r, -hh);
+  shape.lineTo(hw + r, hh);
+  shape.quadraticCurveTo(hw + r, hh + r, hw, hh + r);
+  shape.lineTo(-hw, hh + r);
+  shape.quadraticCurveTo(-hw - r, hh + r, -hw - r, hh);
+  shape.lineTo(-hw - r, -hh);
+  shape.quadraticCurveTo(-hw - r, -hh - r, -hw, -hh - r);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(0.01, d - r * 2),
+    bevelEnabled: true,
+    bevelSegments: 3,
+    steps: 1,
+    bevelSize: r,
+    bevelThickness: r,
+  });
+  geo.center();
+  return geo;
+};
+
+const RoundedBlock: React.FC<{
+  args: [number, number, number];
+  radius?: number;
+  color: string;
+  roughness?: number;
+  position?: [number, number, number];
+  rotation?: [number, number, number];
+  scale?: [number, number, number];
+  castShadow?: boolean;
+  receiveShadow?: boolean;
+}> = ({
+  args,
+  radius = 0.07,
+  color,
+  roughness = 0.72,
+  position = [0, 0, 0],
+  rotation = [0, 0, 0],
+  scale = [1, 1, 1],
+  castShadow = true,
+  receiveShadow = true,
+}) => {
+  const geometry = useMemo(
+    () => createRoundedBox(args[0], args[1], args[2], radius),
+    [args[0], args[1], args[2], radius]
+  );
 
   return (
-    <group position={[0, -2.05, -2.2]}>
-      {/* Lantai Ruangan */}
+    <mesh
+      geometry={geometry}
+      position={position}
+      rotation={rotation}
+      scale={scale}
+      castShadow={castShadow}
+      receiveShadow={receiveShadow}
+    >
+      <meshStandardMaterial color={color} roughness={roughness} metalness={0.02} />
+    </mesh>
+  );
+};
+
+const StudioEnvironment: React.FC<{ sceneTheme: string }> = ({ sceneTheme }) => {
+  const isNight = sceneTheme === 'night-mosque';
+  const wallColor = isNight ? '#1e293b' : sceneTheme === 'warm-room' ? '#efe9df' : '#e8eef5';
+  const floorColor = isNight ? '#273449' : '#dfd3c3';
+  const woodColor = isNight ? '#3b4a63' : '#cbb89d';
+
+  return (
+    <group position={[0, -2.15, -2.8]}>
+      {/* Lantai Pastel Lembut */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[18, 14]} />
-        <meshStandardMaterial color={floorColor} roughness={0.75} />
+        <planeGeometry args={[24, 18]} />
+        <meshStandardMaterial color={floorColor} roughness={0.85} />
       </mesh>
 
-      {/* Dinding Belakang */}
-      <mesh position={[0, 4.5, -2.5]} receiveShadow>
-        <planeGeometry args={[18, 12]} />
-        <meshStandardMaterial color={wallColor} roughness={0.9} />
+      {/* Dinding Latar */}
+      <mesh position={[0, 5, -3]} receiveShadow>
+        <planeGeometry args={[24, 15]} />
+        <meshStandardMaterial color={wallColor} roughness={0.95} />
       </mesh>
 
-      {/* Panel Kisi-kisi Kayu Vertikal (Kiri) */}
-      {[-3.4, -2.9, -2.4, -1.9].map((xPos, i) => (
-        <mesh key={i} position={[xPos, 3.8, -2.35]}>
-          <boxGeometry args={[0.18, 7.5, 0.12]} />
-          <meshStandardMaterial color={isNight ? '#334155' : '#c89d6c'} roughness={0.7} />
-        </mesh>
+      {/* Kisi-kisi Kayu Pastel Halus */}
+      {[-3.8, -3.2, -2.6, -2.0].map((xPos, i) => (
+        <RoundedBlock
+          key={i}
+          args={[0.16, 8, 0.1]}
+          radius={0.03}
+          color={woodColor}
+          roughness={0.85}
+          position={[xPos, 4, -2.85]}
+        />
       ))}
 
-      {/* Rak Buku / Mushaf di Sisi Kanan Belakang */}
-      <group position={[2.4, 1.5, -1.8]}>
-        <mesh position={[0, 0, 0]} castShadow>
-          <boxGeometry args={[1.6, 0.12, 0.6]} />
-          <meshStandardMaterial color="#85583f" />
-        </mesh>
-        <mesh position={[0, 1.1, 0]} castShadow>
-          <boxGeometry args={[1.6, 0.12, 0.6]} />
-          <meshStandardMaterial color="#85583f" />
-        </mesh>
-        {/* Deretan Buku Berwarna */}
-        <mesh position={[-0.4, 0.42, 0]}>
-          <boxGeometry args={[0.22, 0.72, 0.45]} />
-          <meshStandardMaterial color="#059669" />
-        </mesh>
-        <mesh position={[-0.15, 0.4, 0]}>
-          <boxGeometry args={[0.2, 0.68, 0.45]} />
-          <meshStandardMaterial color="#d97706" />
-        </mesh>
-        <mesh position={[0.12, 0.44, 0]} rotation={[0, 0, -0.1]}>
-          <boxGeometry args={[0.2, 0.74, 0.45]} />
-          <meshStandardMaterial color="#0284c7" />
-        </mesh>
+      {/* Rak Dinding Minimalis Kanan */}
+      <group position={[2.8, 1.8, -2.2]}>
+        <RoundedBlock args={[1.6, 0.1, 0.5]} radius={0.03} color={woodColor} position={[0, 0, 0]} />
+        <RoundedBlock args={[1.6, 0.1, 0.5]} radius={0.03} color={woodColor} position={[0, 1.0, 0]} />
+        <RoundedBlock args={[0.18, 0.62, 0.38]} radius={0.03} color="#6ee7b7" position={[-0.4, 0.36, 0]} />
+        <RoundedBlock args={[0.18, 0.58, 0.38]} radius={0.03} color="#fcd34d" position={[-0.18, 0.34, 0]} />
+        <RoundedBlock args={[0.18, 0.64, 0.38]} radius={0.03} color="#93c5fd" position={[0.06, 0.37, 0]} rotation={[0, 0, -0.08]} />
       </group>
 
-      {/* Tanaman Hias Pot (Kiri Bawah) */}
-      <group position={[-2.3, 0, -1.2]}>
-        <mesh position={[0, 0.45, 0]} castShadow>
-          <boxGeometry args={[0.85, 0.9, 0.85]} />
-          <meshStandardMaterial color="#ffffff" roughness={0.4} />
-        </mesh>
-        <mesh position={[0, 1.25, 0]} castShadow>
-          <boxGeometry args={[1.25, 0.95, 1.25]} />
-          <meshStandardMaterial color="#16a34a" roughness={0.8} />
-        </mesh>
-        <mesh position={[0.2, 1.85, 0.1]} castShadow>
-          <boxGeometry args={[0.85, 0.75, 0.85]} />
-          <meshStandardMaterial color="#22c55e" roughness={0.8} />
-        </mesh>
+      {/* Tanaman Pot Minimalis Kiri (Ukuran Proporsional) */}
+      <group position={[-2.7, 0, -1.6]}>
+        <RoundedBlock args={[0.7, 0.72, 0.7]} radius={0.08} color="#f8fafc" position={[0, 0.36, 0]} />
+        <RoundedBlock args={[0.98, 0.78, 0.98]} radius={0.14} color="#68a678" position={[0, 1.02, 0]} />
+        <RoundedBlock args={[0.68, 0.62, 0.68]} radius={0.12} color="#82bc91" position={[0.16, 1.52, 0.08]} />
       </group>
 
-      {/* Tanaman Hias Pot (Kanan Bawah) */}
-      <group position={[2.35, 0, -1.0]}>
-        <mesh position={[0, 0.4, 0]} castShadow>
-          <boxGeometry args={[0.75, 0.8, 0.75]} />
-          <meshStandardMaterial color="#f8fafc" roughness={0.4} />
-        </mesh>
-        <mesh position={[0, 1.1, 0]} castShadow>
-          <boxGeometry args={[1.05, 0.85, 1.05]} />
-          <meshStandardMaterial color="#15803d" roughness={0.8} />
-        </mesh>
+      {/* Tanaman Pot Minimalis Kanan */}
+      <group position={[2.75, 0, -1.4]}>
+        <RoundedBlock args={[0.62, 0.64, 0.62]} radius={0.08} color="#f8fafc" position={[0, 0.32, 0]} />
+        <RoundedBlock args={[0.86, 0.7, 0.86]} radius={0.14} color="#5b966a" position={[0, 0.9, 0]} />
       </group>
     </group>
   );
@@ -100,188 +142,145 @@ const CharacterModel: React.FC<{ mouthOpen: number; pose: string }> = ({
   const { fps } = useVideoConfig();
   const t = frame / fps;
 
-  const bodyY = Math.abs(Math.sin(t * 3.2)) * 0.06;
-  const headRotY = Math.sin(t * 1.5) * 0.14;
-  const headRotX = Math.cos(t * 2.4) * 0.05 + (mouthOpen > 0.2 ? -0.05 : 0);
+  // Gerakan bernapas lembut (sinusoidal halus, tidak loncat-loncat)
+  const bodyY = Math.sin(t * 2.6) * 0.035;
+  const headRotY = Math.sin(t * 1.2) * 0.1;
+  const headRotX = Math.cos(t * 1.8) * 0.04 + (mouthOpen > 0.2 ? -0.04 : 0);
 
-  const blinkCycle = frame % 90;
-  const isBlinking = blinkCycle >= 84 && blinkCycle <= 88;
-  const isHappyEyes = pose === 'excited' && mouthOpen > 0.15;
+  // Kedipan mata natural
+  const blinkCycle = frame % 95;
+  const isBlinking = blinkCycle >= 89 && blinkCycle <= 93;
+  const isHappyEyes = pose === 'excited' && mouthOpen > 0.18;
 
   const rightArmRotZ =
     pose === 'explaining'
-      ? -0.65 + Math.sin(t * 5) * 0.35
+      ? -0.55 + Math.sin(t * 3.8) * 0.24
       : pose === 'excited'
-      ? -1.25 + Math.sin(t * 6) * 0.25
-      : -0.25 + Math.sin(t * 2) * 0.08;
-  const rightArmRotX = pose === 'explaining' || pose === 'excited' ? -0.45 : 0;
+      ? -1.05 + Math.sin(t * 4.5) * 0.2
+      : -0.22 + Math.sin(t * 1.8) * 0.06;
+  const rightArmRotX = pose === 'explaining' || pose === 'excited' ? -0.38 : 0;
+
+  // Warna palet lembut (Matte Pastel)
+  const skinColor = '#f7d3ba';
+  const earColor = '#eec1a3';
+  const kokoColor = '#f7f5f0';
+  const pantsColor = '#526071';
+  const peciColor = '#1e242b';
+  const goldAccent = '#d4a359';
 
   return (
-    <group position={[0, -0.85 + bodyY, 0]}>
+    // Skala keseluruhan diperkecil (0.78) & diturunkan agar proporsional di layar
+    <group position={[0, -0.78 + bodyY, 0]} scale={[0.78, 0.78, 0.78]}>
       {/* KAKI & ALAS KAKI */}
-      <group position={[0, -1.05, 0]}>
-        <mesh position={[-0.28, 0.15, 0]} castShadow>
-          <boxGeometry args={[0.38, 0.45, 0.42]} />
-          <meshStandardMaterial color="#334155" roughness={0.8} />
-        </mesh>
-        <mesh position={[0.28, 0.15, 0]} castShadow>
-          <boxGeometry args={[0.38, 0.45, 0.42]} />
-          <meshStandardMaterial color="#334155" roughness={0.8} />
-        </mesh>
-        <mesh position={[-0.28, -0.1, 0.06]} castShadow>
-          <boxGeometry args={[0.4, 0.16, 0.54]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.5} />
-        </mesh>
-        <mesh position={[0.28, -0.1, 0.06]} castShadow>
-          <boxGeometry args={[0.4, 0.16, 0.54]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.5} />
-        </mesh>
+      <group position={[0, -1.02, 0]}>
+        <RoundedBlock args={[0.34, 0.42, 0.36]} radius={0.07} color={pantsColor} position={[-0.25, 0.14, 0]} />
+        <RoundedBlock args={[0.34, 0.42, 0.36]} radius={0.07} color={pantsColor} position={[0.25, 0.14, 0]} />
+        <RoundedBlock args={[0.36, 0.15, 0.48]} radius={0.05} color="#272e38" position={[-0.25, -0.1, 0.05]} />
+        <RoundedBlock args={[0.36, 0.15, 0.48]} radius={0.05} color="#272e38" position={[0.25, -0.1, 0.05]} />
       </group>
 
       {/* BADAN BAJU KOKO */}
-      <mesh position={[0, -0.35, 0]} castShadow receiveShadow>
-        <boxGeometry args={[1.18, 1.05, 0.78]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.55} />
-      </mesh>
-      <mesh position={[0, 0.2, 0]}>
-        <boxGeometry args={[0.64, 0.12, 0.64]} />
-        <meshStandardMaterial color="#e2e8f0" />
-      </mesh>
-      <mesh position={[0, -0.12, 0.4]}>
-        <boxGeometry args={[0.12, 0.52, 0.03]} />
-        <meshStandardMaterial color="#cbd5e1" />
-      </mesh>
-      <mesh position={[-0.3, -0.05, 0.4]}>
-        <boxGeometry args={[0.22, 0.34, 0.03]} />
-        <meshStandardMaterial color="#d97706" roughness={0.35} />
-      </mesh>
+      <RoundedBlock args={[1.1, 0.98, 0.72]} radius={0.14} color={kokoColor} position={[0, -0.34, 0]} />
+      {/* Kerah & Plaket */}
+      <RoundedBlock args={[0.58, 0.1, 0.58]} radius={0.04} color="#e5e0d8" position={[0, 0.18, 0]} />
+      <RoundedBlock args={[0.1, 0.48, 0.03]} radius={0.01} color="#dcd6cc" position={[0, -0.1, 0.36]} />
+      {/* Bordir Emas Lembut */}
+      <RoundedBlock args={[0.18, 0.3, 0.03]} radius={0.01} color={goldAccent} position={[-0.27, -0.04, 0.36]} />
 
-      {/* TANGAN KIRI + MUSHAF AL-QUR'AN */}
-      <group position={[-0.76, 0.04, 0]} rotation={[-0.75, 0.18, 0.25]}>
-        <mesh position={[0, -0.34, 0]} castShadow>
-          <boxGeometry args={[0.32, 0.72, 0.32]} />
-          <meshStandardMaterial color="#ffffff" roughness={0.55} />
-        </mesh>
-        <mesh position={[0, -0.76, 0]}>
-          <boxGeometry args={[0.28, 0.24, 0.28]} />
-          <meshStandardMaterial color="#fed7aa" roughness={0.45} />
-        </mesh>
+      {/* TANGAN KIRI + MUSHAF AL-QUR'AN RAMPING */}
+      <group position={[-0.7, 0.02, 0]} rotation={[-0.72, 0.18, 0.24]}>
+        <RoundedBlock args={[0.28, 0.66, 0.28]} radius={0.08} color={kokoColor} position={[0, -0.32, 0]} />
+        <RoundedBlock args={[0.24, 0.22, 0.24]} radius={0.07} color={skinColor} position={[0, -0.7, 0]} />
 
-        <group position={[0.16, -0.8, 0.24]} rotation={[0.55, -0.2, -0.15]}>
-          <mesh position={[-0.34, 0, 0]} rotation={[0, 0.22, 0]} castShadow>
-            <boxGeometry args={[0.68, 0.05, 0.88]} />
-            <meshStandardMaterial color="#047857" roughness={0.4} />
+        {/* MUSHAF AL-QUR'AN */}
+        <group position={[0.15, -0.74, 0.22]} rotation={[0.52, -0.2, -0.14]}>
+          <RoundedBlock args={[0.58, 0.045, 0.76]} radius={0.015} color="#2d6a4f" position={[-0.29, 0, 0]} rotation={[0, 0.22, 0]} />
+          <RoundedBlock args={[0.58, 0.045, 0.76]} radius={0.015} color="#2d6a4f" position={[0.29, 0, 0]} rotation={[0, -0.22, 0]} />
+          <RoundedBlock args={[0.1, 0.05, 0.76]} radius={0.015} color={goldAccent} position={[0, -0.01, 0]} />
+          <RoundedBlock args={[0.52, 0.05, 0.68]} radius={0.015} color="#faf6eb" position={[-0.26, 0.04, 0]} rotation={[0, 0.22, 0]} />
+          <RoundedBlock args={[0.52, 0.05, 0.68]} radius={0.015} color="#faf6eb" position={[0.26, 0.04, 0]} rotation={[0, -0.22, 0]} />
+          <mesh position={[-0.26, 0.07, 0]} rotation={[0, 0.22, 0]}>
+            <boxGeometry args={[0.36, 0.008, 0.5]} />
+            <meshStandardMaterial color={goldAccent} />
           </mesh>
-          <mesh position={[0.34, 0, 0]} rotation={[0, -0.22, 0]} castShadow>
-            <boxGeometry args={[0.68, 0.05, 0.88]} />
-            <meshStandardMaterial color="#047857" roughness={0.4} />
-          </mesh>
-          <mesh position={[0, -0.015, 0]}>
-            <boxGeometry args={[0.12, 0.06, 0.88]} />
-            <meshStandardMaterial color="#f59e0b" roughness={0.3} />
-          </mesh>
-          <mesh position={[-0.31, 0.05, 0]} rotation={[0, 0.22, 0]}>
-            <boxGeometry args={[0.6, 0.06, 0.8]} />
-            <meshStandardMaterial color="#fffbeb" roughness={0.65} />
-          </mesh>
-          <mesh position={[0.31, 0.05, 0]} rotation={[0, -0.22, 0]}>
-            <boxGeometry args={[0.6, 0.06, 0.8]} />
-            <meshStandardMaterial color="#fffbeb" roughness={0.65} />
-          </mesh>
-          <mesh position={[-0.31, 0.085, 0]} rotation={[0, 0.22, 0]}>
-            <boxGeometry args={[0.42, 0.01, 0.58]} />
-            <meshStandardMaterial color="#f59e0b" />
-          </mesh>
-          <mesh position={[0.31, 0.085, 0]} rotation={[0, -0.22, 0]}>
-            <boxGeometry args={[0.42, 0.01, 0.58]} />
-            <meshStandardMaterial color="#f59e0b" />
+          <mesh position={[0.26, 0.07, 0]} rotation={[0, -0.22, 0]}>
+            <boxGeometry args={[0.36, 0.008, 0.5]} />
+            <meshStandardMaterial color={goldAccent} />
           </mesh>
         </group>
       </group>
 
       {/* TANGAN KANAN */}
-      <group position={[0.76, 0.04, 0]} rotation={[rightArmRotX, 0, rightArmRotZ]}>
-        <mesh position={[0, -0.34, 0]} castShadow>
-          <boxGeometry args={[0.32, 0.72, 0.32]} />
-          <meshStandardMaterial color="#ffffff" roughness={0.55} />
-        </mesh>
-        <mesh position={[0, -0.76, 0]}>
-          <boxGeometry args={[0.28, 0.24, 0.28]} />
-          <meshStandardMaterial color="#fed7aa" roughness={0.45} />
-        </mesh>
+      <group position={[0.7, 0.02, 0]} rotation={[rightArmRotX, 0, rightArmRotZ]}>
+        <RoundedBlock args={[0.28, 0.66, 0.28]} radius={0.08} color={kokoColor} position={[0, -0.32, 0]} />
+        <RoundedBlock args={[0.24, 0.22, 0.24]} radius={0.07} color={skinColor} position={[0, -0.7, 0]} />
       </group>
 
-      {/* KEPALA CHIBI + PECI HITAM */}
-      <group position={[0, 0.92, 0]} rotation={[headRotX, headRotY, 0]}>
-        <mesh castShadow receiveShadow>
-          <boxGeometry args={[1.48, 1.38, 1.42]} />
-          <meshStandardMaterial color="#fed7aa" roughness={0.42} />
-        </mesh>
+      {/* KEPALA CHIBI MEMBULAT + PECI HITAM */}
+      <group position={[0, 0.88, 0]} rotation={[headRotX, headRotY, 0]}>
+        <RoundedBlock args={[1.38, 1.3, 1.32]} radius={0.22} color={skinColor} position={[0, 0, 0]} />
 
-        <mesh position={[-0.78, -0.05, 0]}>
-          <boxGeometry args={[0.14, 0.34, 0.28]} />
-          <meshStandardMaterial color="#fdba74" />
-        </mesh>
-        <mesh position={[0.78, -0.05, 0]}>
-          <boxGeometry args={[0.14, 0.34, 0.28]} />
-          <meshStandardMaterial color="#fdba74" />
-        </mesh>
+        {/* Telinga */}
+        <RoundedBlock args={[0.14, 0.3, 0.24]} radius={0.05} color={earColor} position={[-0.72, -0.05, 0]} />
+        <RoundedBlock args={[0.14, 0.3, 0.24]} radius={0.05} color={earColor} position={[0.72, -0.05, 0]} />
 
-        <mesh position={[0, 0.88, 0]} castShadow>
-          <boxGeometry args={[1.54, 0.56, 1.48]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.9} />
-        </mesh>
-        <mesh position={[0, 0.61, 0]}>
-          <boxGeometry args={[1.55, 0.045, 1.49]} />
-          <meshStandardMaterial color="#f59e0b" roughness={0.35} />
-        </mesh>
+        {/* Aksen Rambut Samping di Bawah Peci */}
+        <RoundedBlock args={[0.1, 0.24, 0.45]} radius={0.03} color="#2c333d" position={[-0.67, 0.34, 0.15]} />
+        <RoundedBlock args={[0.1, 0.24, 0.45]} radius={0.03} color="#2c333d" position={[0.67, 0.34, 0.15]} />
 
-        <mesh position={[-0.35, 0.26, 0.72]}>
-          <boxGeometry args={[0.26, 0.06, 0.04]} />
-          <meshStandardMaterial color="#1e293b" />
-        </mesh>
-        <mesh position={[0.35, 0.26, 0.72]}>
-          <boxGeometry args={[0.26, 0.06, 0.04]} />
-          <meshStandardMaterial color="#1e293b" />
-        </mesh>
+        {/* PECI HITAM BELUDRU MEMBULAT */}
+        <RoundedBlock args={[1.42, 0.5, 1.36]} radius={0.14} color={peciColor} roughness={0.9} position={[0, 0.82, 0]} />
+        {/* List Emas Tipis */}
+        <RoundedBlock args={[1.43, 0.035, 1.37]} radius={0.015} color={goldAccent} position={[0, 0.58, 0]} />
 
+        {/* Alis */}
+        <RoundedBlock args={[0.22, 0.045, 0.03]} radius={0.015} color="#374151" position={[-0.32, 0.24, 0.66]} />
+        <RoundedBlock args={[0.22, 0.045, 0.03]} radius={0.015} color="#374151" position={[0.32, 0.24, 0.66]} />
+
+        {/* MATA */}
         {isHappyEyes ? (
           <>
-            <mesh position={[-0.41, 0.06, 0.72]} rotation={[0, 0, 0.55]}>
-              <boxGeometry args={[0.16, 0.05, 0.04]} />
-              <meshStandardMaterial color="#0f172a" />
+            <mesh position={[-0.37, 0.06, 0.67]} rotation={[0, 0, 0.55]}>
+              <boxGeometry args={[0.14, 0.04, 0.03]} />
+              <meshStandardMaterial color="#1f2937" />
             </mesh>
-            <mesh position={[-0.29, 0.06, 0.72]} rotation={[0, 0, -0.55]}>
-              <boxGeometry args={[0.16, 0.05, 0.04]} />
-              <meshStandardMaterial color="#0f172a" />
+            <mesh position={[-0.27, 0.06, 0.67]} rotation={[0, 0, -0.55]}>
+              <boxGeometry args={[0.14, 0.04, 0.03]} />
+              <meshStandardMaterial color="#1f2937" />
             </mesh>
-            <mesh position={[0.29, 0.06, 0.72]} rotation={[0, 0, 0.55]}>
-              <boxGeometry args={[0.16, 0.05, 0.04]} />
-              <meshStandardMaterial color="#0f172a" />
+            <mesh position={[0.27, 0.06, 0.67]} rotation={[0, 0, 0.55]}>
+              <boxGeometry args={[0.14, 0.04, 0.03]} />
+              <meshStandardMaterial color="#1f2937" />
             </mesh>
-            <mesh position={[0.41, 0.06, 0.72]} rotation={[0, 0, -0.55]}>
-              <boxGeometry args={[0.16, 0.05, 0.04]} />
-              <meshStandardMaterial color="#0f172a" />
+            <mesh position={[0.37, 0.06, 0.67]} rotation={[0, 0, -0.55]}>
+              <boxGeometry args={[0.14, 0.04, 0.03]} />
+              <meshStandardMaterial color="#1f2937" />
             </mesh>
           </>
         ) : (
           <>
-            <mesh position={[-0.35, 0.06, 0.72]} scale={[1, isBlinking ? 0.12 : 1, 1]}>
-              <boxGeometry args={[0.18, 0.24, 0.04]} />
-              <meshStandardMaterial color="#0f172a" />
-            </mesh>
-            <mesh position={[0.35, 0.06, 0.72]} scale={[1, isBlinking ? 0.12 : 1, 1]}>
-              <boxGeometry args={[0.18, 0.24, 0.04]} />
-              <meshStandardMaterial color="#0f172a" />
-            </mesh>
+            <RoundedBlock
+              args={[0.15, 0.21, 0.04]}
+              radius={0.04}
+              color="#1f2937"
+              position={[-0.32, 0.06, 0.66]}
+              scale={[1, isBlinking ? 0.14 : 1, 1]}
+            />
+            <RoundedBlock
+              args={[0.15, 0.21, 0.04]}
+              radius={0.04}
+              color="#1f2937"
+              position={[0.32, 0.06, 0.66]}
+              scale={[1, isBlinking ? 0.14 : 1, 1]}
+            />
             {!isBlinking && (
               <>
-                <mesh position={[-0.31, 0.12, 0.745]}>
-                  <boxGeometry args={[0.06, 0.06, 0.02]} />
+                <mesh position={[-0.29, 0.11, 0.685]}>
+                  <boxGeometry args={[0.045, 0.045, 0.02]} />
                   <meshStandardMaterial color="#ffffff" />
                 </mesh>
-                <mesh position={[0.39, 0.12, 0.745]}>
-                  <boxGeometry args={[0.06, 0.06, 0.02]} />
+                <mesh position={[0.35, 0.11, 0.685]}>
+                  <boxGeometry args={[0.045, 0.045, 0.02]} />
                   <meshStandardMaterial color="#ffffff" />
                 </mesh>
               </>
@@ -289,23 +288,21 @@ const CharacterModel: React.FC<{ mouthOpen: number; pose: string }> = ({
           </>
         )}
 
-        <mesh position={[-0.48, -0.14, 0.715]}>
-          <boxGeometry args={[0.18, 0.09, 0.02]} />
-          <meshStandardMaterial color="#fca5a5" />
-        </mesh>
-        <mesh position={[0.48, -0.14, 0.715]}>
-          <boxGeometry args={[0.18, 0.09, 0.02]} />
-          <meshStandardMaterial color="#fca5a5" />
-        </mesh>
+        {/* Rona Pipi Lembut */}
+        <RoundedBlock args={[0.16, 0.07, 0.02]} radius={0.03} color="#f5b0a8" position={[-0.45, -0.12, 0.66]} />
+        <RoundedBlock args={[0.16, 0.07, 0.02]} radius={0.03} color="#f5b0a8" position={[0.45, -0.12, 0.66]} />
 
-        <group position={[0, -0.34, 0.72]}>
-          <mesh scale={[1, 0.28 + mouthOpen * 1.65, 1]}>
-            <boxGeometry args={[0.36, 0.22, 0.04]} />
-            <meshStandardMaterial color="#7f1d1d" />
-          </mesh>
-          {mouthOpen > 0.25 && (
-            <mesh position={[0, 0.08, 0.01]}>
-              <boxGeometry args={[0.28, 0.05, 0.03]} />
+        {/* Mulut Lip-Sync */}
+        <group position={[0, -0.3, 0.66]}>
+          <RoundedBlock
+            args={[0.3, 0.18, 0.04]}
+            radius={0.05}
+            color="#9e3b3b"
+            scale={[1, 0.28 + mouthOpen * 1.5, 1]}
+          />
+          {mouthOpen > 0.28 && (
+            <mesh position={[0, 0.06, 0.012]}>
+              <boxGeometry args={[0.22, 0.04, 0.02]} />
               <meshStandardMaterial color="#ffffff" />
             </mesh>
           )}
@@ -339,20 +336,30 @@ export const VoxelPresenter: React.FC<VoxelPresenterProps> = ({
     });
   }
 
+  const fogColor =
+    sceneTheme === 'night-mosque'
+      ? '#1e293b'
+      : sceneTheme === 'warm-room'
+      ? '#efe9df'
+      : '#e8eef5';
+
   return (
     <ThreeCanvas
       width={width}
       height={height}
-      camera={{ position: [0, 0.15, 7.6], fov: 40 }}
+      camera={{ position: [0, 0.15, 9.6], fov: 36 }}
       style={{ position: 'absolute', inset: 0 }}
     >
-      <ambientLight intensity={1.35} />
-      <directionalLight position={[4, 7, 6]} intensity={1.45} castShadow />
-      <directionalLight position={[-4, 3, 4]} intensity={0.55} color="#fef3c7" />
+      {/* Kabut lembut agar latar menyatu dan tidak mencolok */}
+      <fog attach="fog" args={[fogColor, 9, 17]} />
+
+      <ambientLight intensity={1.45} />
+      <directionalLight position={[4, 8, 6]} intensity={1.15} castShadow />
+      <directionalLight position={[-4, 3, 4]} intensity={0.45} color="#fff7ed" />
 
       <StudioEnvironment sceneTheme={sceneTheme} />
       <CharacterModel mouthOpen={mouthOpen} pose={pose} />
     </ThreeCanvas>
   );
 };
-          
+            
