@@ -77,53 +77,59 @@ export const MainComposition: React.FC = () => {
   const audioSrc = staticFile('vo-narasi.mp3');
 
   const currentPose =
-    frame < 200
-      ? 'explaining'
-      : frame < 495
-      ? 'idle'
-      : 'excited';
+    frame < 200 ? 'explaining' : frame < 495 ? 'idle' : 'excited';
+
+  // Pergantian latar ruangan 3D per bab cerita
+  const sceneTheme =
+    frame < 200 ? 'warm-room' : frame < 495 ? 'studio' : 'night-mosque';
 
   return (
-    <AbsoluteFill
-      style={{
-        background: 'radial-gradient(circle at 50% 35%, #064e3b 0%, #022c22 45%, #020617 100%)',
-      }}
-    >
-      <VoxelPresenter audioSrc={audioSrc} pose={currentPose} />
+    <AbsoluteFill style={{ backgroundColor: '#f5efe6' }}>
+      {/* Layer 1: Ruangan 3D + Karakter Chibi Full-Body */}
+      <VoxelPresenter
+        audioSrc={audioSrc}
+        pose={currentPose}
+        sceneTheme={sceneTheme}
+      />
 
+      {/* Layer 2: Kartu UI macOS Terang dengan Checklist Bertahap */}
       {frame < 200 && (
         <FloatingUICard
-          title="KEBIASAAN MEMBACA"
-          startFrame={8}
+          badgeTitle="Refleksi Interaksi Al-Qur'an"
+          windowTitle="Kebiasaan Membaca"
+          startFrame={6}
           items={[
-            { label: 'Tajwid & Kelancaran Lafadz', status: 'done' },
-            { label: 'Memahami Arti & Makna Ayat', status: 'active' },
+            { label: 'Lancar Tajwid & Lafadz Arab', status: 'done', revealDelayFrames: 18 },
+            { label: 'Paham Arti & Makna Ayat', status: 'warning', revealDelayFrames: 110 },
           ]}
         />
       )}
 
       {frame >= 200 && frame < 495 && (
         <FloatingUICard
-          title="ANALOGI PESAN"
-          startFrame={204}
+          badgeTitle="Perumpamaan Sederhana"
+          windowTitle="Surat dari Orang Tersayang"
+          startFrame={202}
           items={[
-            { label: '📩 Surat Penting Diterima', status: 'done' },
-            { label: '❓ Dibaca Keras Tanpa Tahu Artinya', status: 'active' },
+            { label: '📩 Dibaca Keras Tiap Hurufnya', status: 'done', revealDelayFrames: 25 },
+            { label: '❓ Sama Sekali Tidak Tahu Isinya', status: 'warning', revealDelayFrames: 170 },
           ]}
         />
       )}
 
       {frame >= 495 && (
         <FloatingUICard
-          title="TARGET BARU HARI INI"
+          badgeTitle="Langkah Mulai Hari Ini"
+          windowTitle="Al-Qur'an Sebagai Petunjuk Hidup"
           startFrame={498}
           items={[
-            { label: '📖 Baca Ayat + Terjemahannya', status: 'done' },
-            { label: '💡 Tadabbur & Amalkan Pesannya', status: 'done' },
+            { label: '📖 Baca Ayat + Terjemahannya', status: 'done', revealDelayFrames: 30 },
+            { label: '💡 Tadabburi & Amalkan Pesannya', status: 'done', revealDelayFrames: 190 },
           ]}
         />
       )}
 
+      {/* Layer 3: Subtitle Kapsul Putih */}
       <KaraokeSubtitle segments={SUBTITLES} />
 
       <Audio src={audioSrc} />
