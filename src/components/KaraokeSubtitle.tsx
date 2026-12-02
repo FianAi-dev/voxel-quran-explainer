@@ -26,27 +26,26 @@ export const KaraokeSubtitle: React.FC<{ segments: WordSegment[] }> = ({ segment
     <div
       style={{
         position: 'absolute',
-        bottom: 210,
-        left: 70,
-        right: 70,
+        bottom: 245,
+        left: 90,
+        right: 90,
         display: 'flex',
         justifyContent: 'center',
         fontFamily: 'system-ui, -apple-system, sans-serif',
       }}
     >
-      {/* Kapsul Putih Melengkung seperti Video Referensi */}
       <div
         style={{
-          backgroundColor: 'rgba(255, 255, 255, 0.96)',
-          padding: '14px 26px',
-          borderRadius: 22,
-          boxShadow: '0 14px 32px rgba(15, 23, 42, 0.22)',
-          border: '2px solid #e2e8f0',
+          backgroundColor: 'rgba(255, 255, 255, 0.94)',
+          padding: '9px 18px',
+          borderRadius: 16,
+          boxShadow: '0 10px 24px rgba(15, 23, 42, 0.12)',
+          border: '1px solid rgba(226, 232, 240, 0.9)',
           display: 'flex',
           flexWrap: 'wrap',
           justifyContent: 'center',
           alignItems: 'center',
-          gap: '8px 10px',
+          gap: '4px 6px',
         }}
       >
         {visibleWords.map((item, i) => {
@@ -55,12 +54,12 @@ export const KaraokeSubtitle: React.FC<{ segments: WordSegment[] }> = ({ segment
             <span
               key={i}
               style={{
-                fontSize: 44,
-                fontWeight: 900,
-                padding: '4px 12px',
-                borderRadius: 12,
-                backgroundColor: isCurrent ? '#facc15' : 'transparent',
-                color: '#0f172a',
+                fontSize: 31,
+                fontWeight: 800,
+                padding: '3px 9px',
+                borderRadius: 9,
+                backgroundColor: isCurrent ? '#fde047' : 'transparent',
+                color: '#1e293b',
               }}
             >
               {item.word}
